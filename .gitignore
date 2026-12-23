@@ -1,0 +1,23 @@
+# 依赖与构建产物
+node_modules/
+dist/
+
+# 本机运行数据：账号档案、cookie、视频、日志、代理配置（切勿提交）
+data/
+.env
+.env.*
+
+# 日志
+*.log
+
+# 代理转换器二进制，由 setup.mjs 自动下载
+tools/sing-box
+tools/sing-box.exe
+
+# 开发期探针抓取的原始数据（体积大，本地留存即可）
+tools/*probe*.json
+tools/dm-*.json
+
+# 系统垃圾
+.DS_Store
+Thumbs.db

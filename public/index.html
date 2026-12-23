@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TK 多账号隔离工作台</title>
+<link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark"></span>
+    <span class="brand-name">TK 工作台</span>
+    <span class="brand-sub">多账号隔离 · 养号 · 发布</span>
+  </div>
+  <div class="topbar-right">
+    <div class="stat"><span class="stat-num" id="statRunning">0</span><span class="stat-label">运行中</span></div>
+    <div class="stat"><span class="stat-num" id="statAccounts">0</span><span class="stat-label">账号</span></div>
+    <div class="stat"><span class="stat-num" id="statQueue">0</span><span class="stat-label">队列</span></div>
+    <button class="btn btn-primary" id="btnNewAccount">新建账号</button>
+  </div>
+</header>
+
+<div class="notice">
+  <strong>先读这一段。</strong>
+  商业 VPN 不行 —— 它们是共享数据中心 IP，ASN 层就被识别，而且全局接管一台机器只能挂一个国家。
+  这里每个账号绑定一条独立代理出口，可以同时跑在不同国家。代理填写格式支持
+  <code>http://user:pass@host:port</code> 与 <code>host:port:user:pass</code>。
+</div>
+
+<main class="layout">
+  <section class="col-main">
+    <div class="section-head section-head-order">
+      <h2>账号矩阵</h2>
+      <span class="section-hint" id="accountHint"></span>
+      <button class="btn btn-xs btn-primary" id="btnWarmupAll">一键全部养号</button>
+      <button class="btn btn-xs btn-ghost" id="btnResetOrder" title="按创建时间恢复默认顺序">恢复默认排序</button>
+    </div>
+    <div class="batch-warmup" id="batchWarmup" hidden>
+      <div class="batch-row">
+        <span class="batch-title" id="batchTitle">批量养号</span>
+        <span class="batch-hint" id="batchHint"></span>
+        <button class="btn btn-xs btn-ghost btn-danger" id="btnStopBatch">停止</button>
+        <button class="btn btn-xs btn-ghost" id="btnDismissBatch">收起</button>
+      </div>
+      <div class="batch-bar"><div class="batch-bar-fill" id="batchBarFill"></div></div>
+      <div class="batch-detail" id="batchDetail"></div>
+    </div>
+    <div class="account-grid" id="accountGrid"></div>
+    <div class="empty" id="accountEmpty">
+      <p>还没有账号。新建时会一次性固化这个账号的设备指纹、时区、语言，之后永不变更。</p>
+    </div>
+
+    <div class="section-head section-head-row">
+      <h2>节点连通性</h2>
+      <span class="section-hint" id="nodeHint"></span>
+      <button class="btn btn-xs" id="btnReplaceNode">替换节点</button>
+      <button class="btn btn-xs btn-primary" id="btnCheckNodes">测试全部节点</button>
+    </div>
+    <div class="node-check" id="nodeCheck" hidden></div>
+
+    <div class="section-head section-head-row">
+      <h2>私信自动回复</h2>
+      <span class="section-hint" id="arHint"></span>
+      <button class="btn btn-xs" id="btnArCheck">检测私信页</button>
+      <button class="btn btn-xs" id="btnArScan">立即扫描</button>
+      <button class="btn btn-xs btn-primary" id="btnArConfig">配置</button>
+    </div>
+    <div class="ar-panel" id="arPanel">
+      <div class="ar-status" id="arStatus"></div>
+      <div class="ar-check" id="arCheckResult" hidden></div>
+      <div class="ar-tabs">
+        <button class="ar-tab is-active" data-ar-tab="pending">待发送 <span id="arPendingCount">0</span></button>
+        <button class="ar-tab" data-ar-tab="history">最近记录</button>
+      </div>
+      <div class="ar-list" id="arList"></div>
+    </div>
+
+    <div class="section-head section-head-row">
+      <h2>定时养号</h2>
+      <span class="section-hint" id="wsHint"></span>
+      <button class="btn btn-xs btn-primary" id="btnNewWs">新建定时养号</button>
+    </div>
+    <div class="schedule-list" id="wsList"></div>
+    <div class="empty" id="wsEmpty">
+      <p>没有定时养号。设好时间后，到点自动按账号矩阵顺序逐个「打开 → 养号 → 关闭」跑一遍，同一时刻只开一个浏览器。</p>
+    </div>
+
+    <div class="section-head section-head-row">
+      <h2>定时任务</h2>
+      <span class="section-hint" id="scheduleHint"></span>
+      <button class="btn btn-xs btn-primary" id="btnNewSchedule">新建定时任务</button>
+    </div>
+    <div class="schedule-list" id="scheduleList"></div>
+    <div class="empty" id="scheduleEmpty">
+      <p>没有定时任务。可以设「每天固定时间发」或「某个时间发一次」，到点自动开浏览器发布，完成后自动关闭。</p>
+    </div>
+  </section>
+
+  <aside class="col-side">
+    <div class="panel">
+      <div class="panel-head"><h3>发布任务</h3></div>
+      <div class="post-list" id="postList"></div>
+    </div>
+    <div class="panel panel-grow">
+      <div class="panel-head"><h3>运行日志</h3><button class="btn btn-ghost btn-xs" id="btnClearLog">定位最新</button></div>
+      <div class="log-list" id="logList"></div>
+    </div>
+  </aside>
+</main>
+
+<!-- 新建账号 -->
+<div class="modal-mask" id="modalAccount">
+  <div class="modal">
+    <div class="modal-head"><h3>新建账号</h3><button class="modal-x" data-close>&times;</button></div>
+    <div class="modal-body">
+      <label class="field">
+        <span>账号名称</span>
+        <input id="fName" placeholder="例如 US-母婴-01" />
+      </label>
+      <label class="field">
+        <span>TikTok 用户名（可选）</span>
+        <input id="fHandle" placeholder="不加 @，登录后可回填" />
+      </label>
+      <label class="field">
+        <span>国家 / 地区</span>
+        <select id="fCountry"></select>
+      </label>
+      <div class="field">
+        <span>从代理链接生成出口</span>
+        <div class="link-row">
+          <input id="fLink" placeholder="ss:// … tuic:// … vless:// … vmess:// … 或订阅地址" />
+          <button class="btn btn-xs btn-primary" id="btnResolveLink" type="button">解析</button>
+        </div>
+        <em class="field-tip">支持 ss / vmess / vless / trojan / tuic / hysteria2 与 base64 订阅。解析后会自动起一个本地端口、探测真实出口国家，并把结果填到下面的「代理出口」。</em>
+        <div id="linkResult" class="link-result"></div>
+      </div>
+      <label class="field">
+        <span>代理出口</span>
+        <input id="fProxy" placeholder="http://user:pass@1.2.3.4:8080 或 1.2.3.4:8080:user:pass" />
+        <em class="field-tip">必须与该账号国家一致，否则出口自检会报错。留空则走本机直连，仅用于先试功能。</em>
+      </label>
+      <label class="field">
+        <span>备注</span>
+        <input id="fNote" placeholder="例如：菲律宾-女装-主号 / 已实名 / 来源XX" />
+        <em class="field-tip">会显示在账号卡片上，之后随时点卡片上的备注就能直接改。</em>
+      </label>
+      <div class="fp-preview" id="fpPreview"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>取消</button>
+      <button class="btn btn-primary" id="btnCreateAccount">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- 发布 -->
+<div class="modal-mask" id="modalPublish">
+  <div class="modal">
+    <div class="modal-head"><h3>发布视频</h3><button class="modal-x" data-close>&times;</button></div>
+    <div class="modal-body">
+      <div class="publish-account" id="publishAccount"></div>
+      <label class="field">
+        <span>视频文件</span>
+        <input type="file" id="fVideo" accept="video/mp4,video/quicktime,video/webm" />
+        <em class="field-tip" id="uploadTip">支持 mp4 / mov / webm，建议竖版 1080×1920。</em>
+      </label>
+      <label class="field">
+        <span>文案</span>
+        <textarea id="fCaption" rows="4" placeholder="描述 + 话题标签，例如：夏日穿搭灵感 #ootd #summer"></textarea>
+      </label>
+      <label class="field">
+        <span>发布时间</span>
+        <select id="fSchedule">
+          <option value="now">立即发布</option>
+          <option value="custom">指定时间</option>
+        </select>
+      </label>
+      <label class="field" id="scheduleField" style="display:none">
+        <span>定时</span>
+        <input type="datetime-local" id="fScheduleAt" />
+      </label>
+      <em class="field-tip">发布完成（成功或失败）后，会自动关闭该账号的浏览器，不用手动关。</em>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>取消</button>
+      <button class="btn btn-primary" id="btnSubmitPost">加入队列</button>
+    </div>
+  </div>
+</div>
+
+<!-- 定时养号 -->
+<div class="modal-mask" id="modalWs">
+  <div class="modal">
+    <div class="modal-head"><h3>新建定时养号</h3><button class="modal-x" data-close>&times;</button></div>
+    <div class="modal-body">
+      <label class="field">
+        <span>任务名称</span>
+        <input id="wsName" placeholder="例如：每天早班养号" />
+      </label>
+      <label class="field">
+        <span>重复方式</span>
+        <select id="wsRepeat">
+          <option value="daily">每天固定时间</option>
+          <option value="interval">每隔 N 小时</option>
+          <option value="once">仅一次（指定时间）</option>
+        </select>
+      </label>
+      <label class="field" id="wsAtField">
+        <span>执行时间</span>
+        <input type="datetime-local" id="wsAt" />
+        <em class="field-tip">按这台电脑的本地时区。每天模式只取「时分」，日期用于确定第一次。</em>
+      </label>
+      <label class="field" id="wsIntervalField" style="display:none">
+        <span>间隔（小时）</span>
+        <input type="number" id="wsIntervalHours" min="1" max="168" value="6" />
+        <em class="field-tip">从创建时刻算起，每隔 N 小时跑一遍全部／所选账号。</em>
+      </label>
+      <label class="field">
+        <span>账号范围</span>
+        <select id="wsScope">
+          <option value="all">全部账号（按账号矩阵顺序）</option>
+          <option value="pick">只选部分账号</option>
+        </select>
+      </label>
+      <div class="field" id="wsAccountsField" style="display:none">
+        <span>选择账号</span>
+        <div class="ws-account-list" id="wsAccounts"></div>
+      </div>
+      <div class="sched-warn">
+        到点会自动关闭所有手工打开的浏览器，再逐个「打开 → 养号 → 关闭」，全程同一时刻只有一个浏览器。
+        需要保持开机、不休眠、工作台服务在运行；若到点已有养号任务在跑，本次会跳过并顺延到下一次。
+        按阶段每个账号 6–16 轮，全部跑完可能需要几十分钟，期间别手动操作浏览器。
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>取消</button>
+      <button class="btn btn-primary" id="btnCreateWs">创建任务</button>
+    </div>
+  </div>
+</div>
+
+<!-- 定时任务 -->
+<div class="modal-mask" id="modalSchedule">
+  <div class="modal">
+    <div class="modal-head"><h3>新建定时任务</h3><button class="modal-x" data-close>&times;</button></div>
+    <div class="modal-body">
+      <label class="field">
+        <span>账号</span>
+        <select id="sAccount"></select>
+      </label>
+      <label class="field">
+        <span>视频文件</span>
+        <input type="file" id="sVideo" accept="video/mp4,video/quicktime,video/webm" />
+        <em class="field-tip" id="sUploadTip">支持 mp4 / mov / webm，建议竖版 1080×1920。</em>
+      </label>
+      <label class="field">
+        <span>文案</span>
+        <textarea id="sCaption" rows="3" placeholder="描述 + 话题标签，例如：夏日穿搭灵感 #ootd #summer"></textarea>
+      </label>
+      <label class="field">
+        <span>执行时间</span>
+        <input type="datetime-local" id="sAt" />
+        <em class="field-tip">按这台电脑的本地时区计算。到点后会自动启动该账号的浏览器上传发布。</em>
+      </label>
+      <label class="field">
+        <span>重复</span>
+        <select id="sRepeat">
+          <option value="once">仅执行一次</option>
+          <option value="daily">每天同一时间</option>
+        </select>
+      </label>
+      <div class="sched-warn">
+        定时发布依赖这台电脑：需要保持开机、不休眠、工作台服务在运行。
+        同一个账号到点若浏览器已经开着，会直接复用，不会另开一个。
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>取消</button>
+      <button class="btn btn-primary" id="btnCreateSchedule">创建任务</button>
+    </div>
+  </div>
+</div>
+
+<!-- 检测结果 -->
+<div class="modal-mask" id="modalCheck">
+  <div class="modal">
+    <div class="modal-head"><h3>出口自检</h3><button class="modal-x" data-close>&times;</button></div>
+    <div class="modal-body" id="checkBody"></div>
+    <div class="modal-foot"><button class="btn" data-close>关闭</button></div>
+  </div>
+</div>
+
+<!-- 节点替换：端口不变，绑定账号无需改代理 -->
+<div class="modal-mask" id="modalReplaceNode">
+  <div class="modal">
+    <div class="modal-head"><h3>替换节点</h3><button class="modal-x" data-close>&times;</button></div>
+    <div class="modal-body">
+      <p class="rn-tip">换节点时<strong>本地出口端口保持不变</strong>，绑定这个端口的账号无需改代理；替换失败会自动恢复原节点。</p>
+      <label class="field">
+        <span>要替换的节点</span>
+        <select id="rnNode"></select>
+      </label>
+      <div class="rn-cur" id="rnCur"></div>
+      <label class="field">
+        <span>新的分享链接（vmess / vless / trojan / ss / 订阅地址等）</span>
+        <textarea id="rnLink" rows="3" placeholder="vmess://..." spellcheck="false"></textarea>
+      </label>
+      <div class="field-tip">机场换了入口 IP、节点到期、想换线路时用这里。粘贴后确认服务器地址无误再提交。</div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>取消</button>
+      <button class="btn btn-primary" id="btnRnSubmit">确认替换</button>
+    </div>
+  </div>
+</div>
+
+<!-- 私信自动回复配置 -->
+<div class="modal-mask" id="modalAr">
+  <div class="modal modal-wide">
+    <div class="modal-head"><h3>私信自动回复 · 配置</h3><button class="modal-x" data-close>&times;</button></div>
+    <div class="modal-body">
+      <div class="ar-warn">
+        <strong>默认「试跑」只记录、不真发。</strong>
+        切到「正式发送」后，匹配到新私信会真的把消息发给客户，发出后不可撤回。
+        每个会话只回一次；建议先看待发送清单核对文案与链接，再切正式。
+      </div>
+      <div class="ar-grid2">
+        <label class="field">
+          <span>总开关</span>
+          <select id="arEnabled">
+            <option value="0">停用（不监控）</option>
+            <option value="1">启用自动监控</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>发送模式</span>
+          <select id="arDryRun">
+            <option value="1">试跑 · 只生成待发送清单（推荐）</option>
+            <option value="0">正式发送 · 自动发出</option>
+          </select>
+        </label>
+      </div>
+      <label class="field">
+        <span>商品 / 店铺链接（一行一个，对方点击即进入商品页）</span>
+        <textarea id="arLinks" rows="3" placeholder="https://vt.tiktok.com/ZSskCHq1s/?page=TikTokShop"></textarea>
+        <em class="field-tip">TikTok 私信会把链接渲染成可点击的预览卡片。多个链接时按下面的「链接用法」选取。</em>
+      </label>
+      <label class="field">
+        <span>回复文案模板</span>
+        <textarea id="arTemplate" rows="5"></textarea>
+        <em class="field-tip">变量：{link} 商品链接 · {name} 客户昵称 · {account} 账号名称。模板没写 {link} 时会自动补一行链接。客户多在菲律宾，建议用英文。</em>
+      </label>
+      <div class="ar-grid2">
+        <label class="field">
+          <span>链接用法</span>
+          <select id="arLinkMode">
+            <option value="first">固定用第一个</option>
+            <option value="rotate">按顺序轮转</option>
+            <option value="random">随机挑一个</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>首次启用时</span>
+          <select id="arIncludeExisting">
+            <option value="1">把当前已有会话也纳入（推荐，先试跑）</option>
+            <option value="0">只回启用之后新进来的私信</option>
+          </select>
+        </label>
+      </div>
+      <label class="field">
+        <span>Message requests（陌生人私信 / 消息请求）</span>
+        <select id="arIncludeRequests">
+          <option value="1">同时监控（推荐，问价私信常在这里）</option>
+          <option value="0">只监控主收件箱</option>
+        </select>
+        <em class="field-tip">TikTok 会把陌生人的私信折叠进「Message requests」，客户的问价消息（Mangkano / Magkanu po）通常都在这里。关闭后这些私信不会被自动回复。</em>
+      </label>
+      <label class="field">
+        <span>触发关键词（一行一个，留空 = 所有新私信都回一次）</span>
+        <textarea id="arKeywords" rows="2" placeholder="留空即可"></textarea>
+        <em class="field-tip">网页端常读不到客户发的商品卡片文字（显示 "This message type isn't supported"），建议留空：只要会话出现新私信就回。填了关键词则按会话摘要匹配。</em>
+      </label>
+      <div class="field">
+        <span>启用哪些账号</span>
+        <div class="ar-account-list" id="arAccounts"></div>
+        <em class="field-tip">每个账号会开一个后台私信页常驻，复用已启动的浏览器、不影响你正在看的主页面。建议只勾选正在接待客户的账号，别一次全开。</em>
+      </div>
+      <div class="ar-grid2">
+        <label class="field"><span>轮询间隔（秒，20–3600）</span><input type="number" id="arPoll" min="20" max="3600" /></label>
+        <label class="field"><span>每日发送上限（0 = 不限）</span><input type="number" id="arDaily" min="0" max="1000" /></label>
+        <label class="field"><span>发送前最小延迟 ms</span><input type="number" id="arMinDelay" min="0" /></label>
+        <label class="field"><span>发送前最大延迟 ms</span><input type="number" id="arMaxDelay" min="0" /></label>
+      </div>
+      <div class="ar-danger">
+        <button class="btn btn-xs btn-ghost btn-danger" id="btnArReset" type="button">清空记录与基线</button>
+        <span>清空后下一轮会把当前所有会话重新当成新私信，请谨慎使用。</span>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close>取消</button>
+      <button class="btn btn-primary" id="btnArSave">保存配置</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="./app.js"></script>
+</body>
+</html>

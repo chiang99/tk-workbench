@@ -1,0 +1,46 @@
+﻿tk-workbench-portable-v1.2.0
+构建时间: 2026-11-17T02:16:48.630Z
+文件数: 30
+
+=== 收到包先做这三件事 ===
+  1) node doctor.mjs      体检：缺什么、怎么装，一次性列清楚
+  2) node setup.mjs       安装：npm 依赖 + Chromium + sing-box
+  3) npm start            启动，打开 http://localhost:7788
+
+唯一需要人工装的是 Node.js 20 / 22 LTS：https://nodejs.org/zh-cn/download
+详细说明见 00-START-HERE.md（60 秒）与 PREREQUISITES.md（依赖清单）。
+
+=== 关于账号数据 ===
+本包不含 data/ 目录：没有账号、没有 cookie、没有代理凭据、没有视频。
+换机器后必须重新登录 TikTok 账号，这是设计要求，不是缺陷。
+
+--- 文件清单 ---
+.gitignore
+00-START-HERE.md
+AGENT-PROMPT.txt
+PREREQUISITES.md
+README.md
+SKILL.md
+doctor.mjs
+install.ps1
+install.sh
+package-lock.json
+package.json
+public/app.js
+public/index.html
+public/style.css
+server/browser.js
+server/fingerprint.js
+server/hosting.js
+server/index.js
+server/proxyimport.js
+server/publisher.js
+server/store.js
+server/warmup.js
+setup.mjs
+tools/check-content.js
+tools/probe-buttons.js
+tools/probe-upload.js
+tools/ui-check.js
+tools/ui-link-check.js
+verify-publish.js

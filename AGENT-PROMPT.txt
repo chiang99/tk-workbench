@@ -1,0 +1,41 @@
+﻿把这个压缩包解压，然后在这台电脑上把 TK 多账号隔离工作台部署起来。
+
+包里的 00-START-HERE.md 是 60 秒上手，SKILL.md 是完整手册，PREREQUISITES.md 是依赖清单。
+
+请按这个顺序做，不要跳步：
+
+1. 解压到用户目录，例如 Windows 的 C:\Users\<用户名>\tk-workbench，或 macOS/Linux 的 ~/tk-workbench。
+   不要放在 OneDrive、坚果云、iCloud 等同步目录里（同步盘会锁住 Chromium 的 Profile 文件，浏览器起不来）。
+
+2. 先体检：在项目目录执行  node doctor.mjs
+   它只读、不安装任何东西，会按「运行环境 / 依赖 / 代理转换 / 数据与端口 / 网络」五组逐项打勾，
+   并在最后列出「必须处理」和「可选优化」，每项都带下载地址和确切命令。
+   如果是脚本机器读，用  node doctor.mjs --json ，返回 { ready, blocking[], warnings[], checks[] }，
+   有阻断项时退出码为 1。
+
+3. 如果体检有阻断项：先原样汇报给我，等我确认后再装。
+   唯一需要人工装的是 Node.js 20 或 22 LTS（https://nodejs.org/zh-cn/download）。
+   不要静默安装系统级软件，也不要自作主张改 PATH。装完 Node 要重开终端再体检一次。
+
+4. 体检通过后安装：node setup.mjs （或 Windows 上 powershell -ExecutionPolicy Bypass -File install.ps1）。
+   脚本是幂等的，会依次做：npm ci → 下载 Playwright Chromium（约 120MB）→ 下载 sing-box 到 tools/
+   → 初始化空数据库 → 可选冒烟测试。重复执行不会破坏已有数据。
+   如果 Chromium 下载卡住，用镜像后重试：
+     Windows: $env:PLAYWRIGHT_DOWNLOAD_HOST="https://npmmirror.com/mirrors/playwright"
+     mac/Linux: export PLAYWRIGHT_DOWNLOAD_HOST=https://npmmirror.com/mirrors/playwright
+
+5. 验证：node setup.mjs --smoke （会临时占用 7799 端口起一次服务并请求 /api/state）。
+   然后 npm start 正式启动（默认 7788，冲突就用 PORT=7800 npm start），把访问地址给我。
+
+6. 汇报时请逐项列清楚，缺一不可：
+   - 安装路径、操作系统与 Node 版本
+   - npm 依赖：装成功几个包 / 是否失败
+   - Chromium 内核：是否就绪（版本）
+   - sing-box：是否可用（版本或「未装，仅影响代理链接转换」）
+   - 服务地址，以及 /api/state 返回是否正常（accounts 为空数组是正常的）
+   - 体检报告里所有 warn 项，原样列出来
+
+重要：
+- 这个包里没有别人的账号、cookie、代理密码，data/ 目录是空的。不要尝试从别处恢复登录态。
+- 不要修改或删除 data/ 里已有的东西（如果这台机器之前装过，那里是本机登录态）。
+- 装好后的业务配置（建账号 → 配代理 → 扫码登录 → 出口自检）等我确认再做，先只把环境跑通。
